@@ -258,8 +258,8 @@ carpetEl.className='rug'; carpetEl.style.display='none'; world.appendChild(carpe
 let TOTAL_DEPTH = 0, CX0=-6.28, CW=12.56, CZ0=-3.9, CD=20;
 function layout(cols){
   COLS = cols;
-  SX = cols<=3 ? 1.80 : 2.00;
-  SZ = cols<=3 ? 2.42 : 2.55;
+  SX = cols<=3 ? 1.80 : 1.86;
+  SZ = cols<=3 ? 2.42 : 2.70;
   bands.length = 0;
   let zc = 0;
   MENU.forEach((cat,ci)=>{
@@ -312,8 +312,8 @@ function resize(){
   stage.style.perspective = P+'px';
   const mob = W < 820;
   VOFF = mob ? -46 : -22;
-  camT.dist = mob ? 4.6 : 13.5;
-  camT.pitch = mob ? 0.70 : 0.66;
+  camT.dist = mob ? 4.6 : 17.6;
+  camT.pitch = mob ? 0.70 : 0.68;
 }
 window.addEventListener('resize', ()=>{ resize(); });
 
@@ -468,8 +468,8 @@ function setActiveCat(i){
 function gotoBand(i,user){
   setActiveCat(i);
   const b=bands[i];
-  camT.tx=0; camT.tz=b.z+2.6; camT.yaw=Math.PI;
-  camT.pitch=W<820?0.92:0.64; camT.dist = W<820?9.6:11.8;
+  camT.tx=0; camT.tz=b.z+(W<820?2.6:10.8); camT.yaw=Math.PI;
+  camT.pitch=W<820?0.70:0.68; camT.dist = W<820?4.6:17.6;
   if(user){ closeCard(); closeCart(); }
 }
 
@@ -767,7 +767,7 @@ function frame(now){
   const placed=[];
   for(let i=visible.length-1;i>=0;i--){
     const v=visible[i];
-    const lbl=project(v.it._x,0,v.it._z+R*1.30);
+    const lbl=project(v.it._x,0,v.it._z+(W<820?R*1.30:R*1.72));
     if(!lbl) continue;
     const size=clamp(v.rad*0.44, 11, 25);
     const fog = clamp(1-(v.cz-cam.dist*1.15)/(cam.dist*1.5), 0.12, 1);
