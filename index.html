@@ -59,7 +59,7 @@ header{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-star
   font-family:Cairo,sans-serif;font-weight:700;font-size:14.5px;padding:8px 15px;border-radius:6px;
   white-space:nowrap;transition:background .25s,color .25s,transform .18s;text-shadow:0 2px 10px rgba(0,0,0,.8)}
 .cat:active{transform:scale(.95)}
-.cat.on{background:var(--cream);color:#170F0E;font-weight:900;text-shadow:none}
+.cat.on{background:var(--yel);color:#170F0E;font-weight:900;text-shadow:none}
 
 /* ---------- dish card (overlay text, like the reference) ---------- */
 #card{position:absolute;z-index:7;top:50%;right:3.6vw;width:min(36vw,470px);
@@ -262,59 +262,50 @@ const AW=()=> (W<820?6.6:9.4);
 function layout(cols){
   const mob=W<820, aw=AW();
   bands.length=0; borders.length=0;
-  const heroR=mob?0.90:1.06, baseR=mob?0.48:0.53;
-  const sp=mob?1.22:1.36;
-  const colsN=Math.max(2,Math.floor(aw/sp));
+  const heroR=mob?1.15:1.30, baseR=mob?0.46:0.52;
   let zc=3.0;
   MENU.forEach((cat,ci)=>{
     let seed=(ci+1)*9301+49297;
     const rnd=()=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; };
-    const its=cat.items, n=its.length;
+    const its=cat.items;
     let hi=0; its.forEach((it,i)=>{ if(it.price>its[hi].price) hi=i; });
     const heroItem=its[hi];
-    const rows=Math.max(1,Math.ceil(n/colsN));
-    const depth=rows*sp+1.25;
-    const slots=[];
-    for(let r=0;r<rows;r++) for(let c=0;c<colsN;c++){
-      slots.push({x:(-aw/2)+(c+0.5)*(aw/colsN), z:(-depth/2)+(r+0.5)*sp});
-    }
-    for(let i=slots.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=slots[i]; slots[i]=slots[j]; slots[j]=t; }
-    let hIdx=0,best=1e9;
-    slots.forEach((s,i)=>{ const d=Math.hypot(s.x,s.z); if(d<best){best=d;hIdx=i;} });
-    const local=[];
-    const heroP={x:0,z:0,r:heroR,it:heroItem};
-    slots.splice(hIdx,1);
-    its.forEach(it=>{ if(it===heroItem) return;
-      const s=slots.pop()||{x:(rnd()-0.5)*aw*0.8,z:(rnd()-0.5)*depth};
-      const rr=baseR+(rnd()-0.5)*0.18;
-      local.push({x:s.x+(rnd()-0.5)*sp*0.55, z:s.z+(rnd()-0.5)*sp*0.5, r:rr, it});
+    const depth=2*heroR+1.7;
+    const local=[{x:0,z:0,r:heroR,it:heroItem}];
+    const others=its.filter(it=>it!==heroItem);
+    const nL=Math.ceil(others.length/2);
+    others.forEach((it,k)=>{
+      const left=k<nL, side=left?-1:1;
+      const idx=left?k:(k-nL);
+      const rr=baseR+(rnd()-0.5)*0.03;
+      const x=side*(heroR+rr+0.30+idx*(2*baseR+0.26));
+      local.push({x, z:(rnd()-0.5)*0.5, r:rr, it});
     });
-    local.push(heroP);
-    const limX=aw/2-0.15, limZ=depth/2-1.02;
-    for(let it=0; it<120; it++){
+    const limX=aw/2-0.12, limZ=depth/2-0.35;
+    for(let it=0; it<140; it++){
       for(let i=0;i<local.length;i++) for(let j=i+1;j<local.length;j++){
         const A=local[i],B=local[j];
         let dx=B.x-A.x, dz=B.z-A.z; let d=Math.hypot(dx,dz)||0.001;
-        const min=A.r+B.r+0.12;
+        const min=A.r+B.r+0.10;
         if(d<min){ const push=(min-d)/2/d; dx*=push; dz*=push; A.x-=dx;A.z-=dz;B.x+=dx;B.z+=dz; }
       }
       local.forEach(p=>{ p.x=clamp(p.x,-limX,limX); p.z=clamp(p.z,-limZ,limZ); });
-      const hp=local[local.length-1]; if(hp.r>heroR-0.001){ hp.x*=0.9; hp.z*=0.9; }
+      const hp=local[0]; hp.x=clamp(hp.x,-limX*0.5,limX*0.5); hp.z=clamp(hp.z,-0.35,0.35);
     }
     const cz=zc+depth/2;
     local.forEach(p=>{
-      p.it._x=p.x; p.it._z=cz+p.z; p.it._r=p.r; p.it._rot=(rnd()-0.5)*0.5; p.it._ci=ci;
+      p.it._x=p.x; p.it._z=cz+p.z; p.it._r=p.r; p.it._rot=(rnd()-0.5)*0.4; p.it._ci=ci;
     });
     bands.push({ci,cat,z:cz,depth,hero:heroItem});
-    borders.push({z0:cz-depth/2-0.50, z1:cz-depth/2-0.02, h:true});
-    borders.push({z0:cz+depth/2+0.02, z1:cz+depth/2+0.50, h:true});
-    zc+=depth+1.16;
+    borders.push({z0:cz-depth/2-0.26, z1:cz-depth/2-0.01, h:true});
+    borders.push({z0:cz+depth/2+0.01, z1:cz+depth/2+0.26, h:true});
+    zc+=depth+0.72;
   });
   TOTAL_DEPTH=zc;
   const cx=aw/2+0.95;
   CX0=-cx; CW=cx*2; CZ0=-2.6; CD=zc+5.2;
-  borders.push({z0:CZ0, z1:CZ0+0.58, h:true});
-  borders.push({z0:CZ0+CD-0.58, z1:CZ0+CD, h:true});
+  borders.push({z0:CZ0, z1:CZ0+0.30, h:true});
+  borders.push({z0:CZ0+CD-0.30, z1:CZ0+CD, h:true});
   borders.sort((a,b)=>a.z0-b.z0);
   return bands;
 }
@@ -333,7 +324,7 @@ function camTo(to,dur,ease,arc){ window.__nc=(window.__nc||0)+1; window.__last=(
 let CAMOVR=null;
 function overviewCam(i){
   const b=bands[i]||bands[0], mob=W<820;
-  const base={tx:0,tz:b.z+(mob?1.8:2.1),yaw:Math.PI,pitch:mob?0.86:0.62,dist:mob?7.4:12.4,roll:mob?0.02:0.05};
+  const base={tx:0,tz:b.z+(mob?1.3:0.2),yaw:Math.PI,pitch:mob?0.86:0.62,dist:mob?7.4:12.4,roll:mob?0.02:0.05};
   if(CAMOVR && !mob){ const p=CAMOVR.split(',').map(Number);
     if(p[0]) base.dist=p[0]; if(p[1]) base.pitch=p[1]; if(p[2]!=null&&!isNaN(p[2])) base.tz=b.z+p[2]; if(p[3]) base.roll=p[3]; }
   return base;
@@ -416,36 +407,16 @@ function makeVignette(){
 function makeBorder(){
   const w=560,h=96,c=document.createElement('canvas');c.width=w;c.height=h;
   const g=c.getContext('2d');
-  const cream='#F1E6CE', yel='#E6E400', red='#A5182A';
+  const cream='#EFE3CB';
   g.fillStyle='#0b0708';g.fillRect(0,0,w,h);
-  g.fillStyle=cream;g.fillRect(0,0,w,2);
-  const tw=15;
+  g.fillStyle=cream;g.fillRect(0,h*0.18,w,1.6);g.fillRect(0,h*0.80,w,1.6);
+  const tw=26;
   for(let i=0;i<w/tw;i++){
     const x=i*tw;
-    g.fillStyle=i%2?'#FFFFFF':cream;
     g.beginPath();
-    if(i%2){ g.moveTo(x,h*0.06);g.lineTo(x+tw/2,h*0.30);g.lineTo(x+tw,h*0.06); }
-    else { g.moveTo(x,h*0.30);g.lineTo(x+tw/2,h*0.06);g.lineTo(x+tw,h*0.30); }
+    g.moveTo(x,h*0.70);g.lineTo(x+tw/2,h*0.30);g.lineTo(x+tw,h*0.70);
     g.closePath();g.fill();
   }
-  g.fillStyle=cream;g.fillRect(0,h*0.33,w,1.5);g.fillRect(0,h*0.67,w,1.5);
-  const sq=w/9;
-  for(let i=0;i<9;i++){
-    const x=i*sq+sq*0.5, cy=h*0.5, s=sq*0.60;
-    g.fillStyle=cream;g.fillRect(x-s/2,cy-s/2,s,s);
-    g.fillStyle=red;
-    g.beginPath();g.moveTo(x,cy-s*0.34);g.lineTo(x+s*0.34,cy);g.lineTo(x,cy+s*0.34);g.lineTo(x-s*0.34,cy);g.closePath();g.fill();
-    g.fillStyle=yel;g.beginPath();g.arc(x,cy,s*0.11,0,TAU);g.fill();
-  }
-  for(let i=0;i<w/tw;i++){
-    const x=i*tw;
-    g.fillStyle=i%2?cream:'#FFFFFF';
-    g.beginPath();
-    if(i%2){ g.moveTo(x,h*0.94);g.lineTo(x+tw/2,h*0.70);g.lineTo(x+tw,h*0.94); }
-    else { g.moveTo(x,h*0.70);g.lineTo(x+tw/2,h*0.94);g.lineTo(x+tw,h*0.70); }
-    g.closePath();g.fill();
-  }
-  g.fillStyle=cream;g.fillRect(0,h-2,w,2);
   return c;
 }
 function makeBorderV(){
