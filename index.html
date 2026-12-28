@@ -256,73 +256,66 @@ const U=100;
 const bands=[], borders=[];
 let CX0=-9, CW=18, CZ0=-4, CD=24, TOTAL_DEPTH=0;
 let laidCols=0, quality=1, perfAcc=0, perfN=0;
-const AW=()=> (W<820?5.6:8.8);
+const AW=()=> (W<820?6.6:9.4);
 
 /* ---------- layout ---------- */
 function layout(cols){
   const mob=W<820, aw=AW();
   bands.length=0; borders.length=0;
+  const heroR=mob?0.90:1.06, baseR=mob?0.48:0.53;
+  const sp=mob?1.22:1.36;
+  const colsN=Math.max(2,Math.floor(aw/sp));
   let zc=3.0;
   MENU.forEach((cat,ci)=>{
     let seed=(ci+1)*9301+49297;
     const rnd=()=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; };
-    const its=cat.items;
+    const its=cat.items, n=its.length;
     let hi=0; its.forEach((it,i)=>{ if(it.price>its[hi].price) hi=i; });
-    const heroR=(mob?1.00:1.35);
-    const local=its.map(()=>({x:0,z:0,r:0}));
-    local[hi]={x:0,z:0,r:heroR};
-    const others=its.map((_,i)=>i).filter(i=>i!==hi);
-    const N=others.length;
-    const midN=Math.min(2,N);
-    const backN=Math.min(mob?2:3, N-midN);
-    const frontN=N-midN-backN;
-    let k=0;
-    for(let j=0;j<midN;j++){
-      const idx=others[k++];
-      const side=(j===0?-1:1);
-      local[idx].r=(mob?0.44:0.52)+rnd()*0.08;
-      local[idx].x=side*(heroR+local[idx].r+0.26+rnd()*0.18);
-      local[idx].z=(rnd()-0.5)*0.55;
+    const heroItem=its[hi];
+    const rows=Math.max(1,Math.ceil(n/colsN));
+    const depth=rows*sp+1.25;
+    const slots=[];
+    for(let r=0;r<rows;r++) for(let c=0;c<colsN;c++){
+      slots.push({x:(-aw/2)+(c+0.5)*(aw/colsN), z:(-depth/2)+(r+0.5)*sp});
     }
-    for(let j=0;j<backN;j++){
-      const idx=others[k++];
-      const t=backN===1?0:(j/(backN-1)-0.5);
-      local[idx].r=(mob?0.40:0.48)+rnd()*0.12;
-      local[idx].x=t*aw*0.78*(0.88+rnd()*0.2)+(rnd()-0.5)*0.3;
-      local[idx].z=-(mob?1.95:2.30)+(rnd()-0.5)*0.45;
-    }
-    for(let j=0;j<frontN;j++){
-      const idx=others[k++];
-      const t=frontN===1?0:(j/(frontN-1)-0.5);
-      local[idx].r=(mob?0.44:0.52)+rnd()*0.12;
-      local[idx].x=t*aw*0.62*(0.88+rnd()*0.2)+(rnd()-0.5)*0.3;
-      local[idx].z=(mob?1.85:2.20)+(rnd()-0.5)*0.45;
-    }
-    for(let it=0; it<90; it++){
+    for(let i=slots.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=slots[i]; slots[i]=slots[j]; slots[j]=t; }
+    let hIdx=0,best=1e9;
+    slots.forEach((s,i)=>{ const d=Math.hypot(s.x,s.z); if(d<best){best=d;hIdx=i;} });
+    const local=[];
+    const heroP={x:0,z:0,r:heroR,it:heroItem};
+    slots.splice(hIdx,1);
+    its.forEach(it=>{ if(it===heroItem) return;
+      const s=slots.pop()||{x:(rnd()-0.5)*aw*0.8,z:(rnd()-0.5)*depth};
+      const rr=baseR+(rnd()-0.5)*0.18;
+      local.push({x:s.x+(rnd()-0.5)*sp*0.55, z:s.z+(rnd()-0.5)*sp*0.5, r:rr, it});
+    });
+    local.push(heroP);
+    const limX=aw/2-0.15, limZ=depth/2-1.02;
+    for(let it=0; it<120; it++){
       for(let i=0;i<local.length;i++) for(let j=i+1;j<local.length;j++){
         const A=local[i],B=local[j];
         let dx=B.x-A.x, dz=B.z-A.z; let d=Math.hypot(dx,dz)||0.001;
-        const min=A.r+B.r+0.10;
+        const min=A.r+B.r+0.12;
         if(d<min){ const push=(min-d)/2/d; dx*=push; dz*=push; A.x-=dx;A.z-=dz;B.x+=dx;B.z+=dz; }
       }
-      const lim=aw/2-0.1;
-      local.forEach(p=>{ p.x=clamp(p.x,-lim,lim); });
+      local.forEach(p=>{ p.x=clamp(p.x,-limX,limX); p.z=clamp(p.z,-limZ,limZ); });
+      const hp=local[local.length-1]; if(hp.r>heroR-0.001){ hp.x*=0.9; hp.z*=0.9; }
     }
-    let zmin=1e9,zmax=-1e9;
-    local.forEach(p=>{ zmin=Math.min(zmin,p.z-p.r); zmax=Math.max(zmax,p.z+p.r); });
-    const depth=(zmax-zmin)+0.5;
     const cz=zc+depth/2;
-    its.forEach((it,i)=>{
-      it._x=local[i].x; it._z=cz+local[i].z-(zmin+zmax)/2; it._r=local[i].r;
-      it._rot=(rnd()-0.5)*0.5; it._ci=ci;
+    local.forEach(p=>{
+      p.it._x=p.x; p.it._z=cz+p.z; p.it._r=p.r; p.it._rot=(rnd()-0.5)*0.5; p.it._ci=ci;
     });
-    bands.push({ci,cat,z:cz,depth,hero:its[hi]});
-    zc+=depth+1.75;
-    borders.push({z0:zc-1.75+0.30, z1:zc-1.75+0.79});
+    bands.push({ci,cat,z:cz,depth,hero:heroItem});
+    borders.push({z0:cz-depth/2-0.50, z1:cz-depth/2-0.02, h:true});
+    borders.push({z0:cz+depth/2+0.02, z1:cz+depth/2+0.50, h:true});
+    zc+=depth+1.16;
   });
   TOTAL_DEPTH=zc;
-  const cx=Math.max(aw/2+2.4, 7.2);
-  CX0=-cx; CW=cx*2; CZ0=-3.0; CD=zc+6.4;
+  const cx=aw/2+0.95;
+  CX0=-cx; CW=cx*2; CZ0=-2.6; CD=zc+5.2;
+  borders.push({z0:CZ0, z1:CZ0+0.58, h:true});
+  borders.push({z0:CZ0+CD-0.58, z1:CZ0+CD, h:true});
+  borders.sort((a,b)=>a.z0-b.z0);
   return bands;
 }
 
@@ -330,7 +323,7 @@ function layout(cols){
 const cam={tx:0,tz:0,yaw:Math.PI,pitch:0.68,dist:17.6,roll:0};
 let tween=null;
 let userYaw=0, userPitch=0, tUserYaw=0, tUserPitch=0;
-function camTo(to,dur,ease,arc){
+function camTo(to,dur,ease,arc){ window.__nc=(window.__nc||0)+1; window.__last=(to&&to.tz);
   const from={tx:cam.tx,tz:cam.tz,yaw:cam.yaw,pitch:cam.pitch,dist:cam.dist,roll:cam.roll||0};
   const tgt={};
   ['tx','tz','yaw','pitch','dist','roll'].forEach(k=>{ tgt[k]=(to[k]!==undefined)?to[k]:cam[k]; });
@@ -340,7 +333,7 @@ function camTo(to,dur,ease,arc){
 let CAMOVR=null;
 function overviewCam(i){
   const b=bands[i]||bands[0], mob=W<820;
-  const base={tx:0,tz:b.z+(mob?1.5:6.6),yaw:Math.PI,pitch:mob?0.95:0.70,dist:mob?6.8:13.2,roll:mob?0.02:0.05};
+  const base={tx:0,tz:b.z+(mob?1.8:2.1),yaw:Math.PI,pitch:mob?0.86:0.62,dist:mob?7.4:12.4,roll:mob?0.02:0.05};
   if(CAMOVR && !mob){ const p=CAMOVR.split(',').map(Number);
     if(p[0]) base.dist=p[0]; if(p[1]) base.pitch=p[1]; if(p[2]!=null&&!isNaN(p[2])) base.tz=b.z+p[2]; if(p[3]) base.roll=p[3]; }
   return base;
@@ -455,7 +448,16 @@ function makeBorder(){
   g.fillStyle=cream;g.fillRect(0,h-2,w,2);
   return c;
 }
+function makeBorderV(){
+  const src=BORDER, c=document.createElement('canvas');
+  c.width=src.height; c.height=src.width;
+  const g=c.getContext('2d');
+  g.translate(c.width/2,c.height/2); g.rotate(Math.PI/2);
+  g.drawImage(src,-src.width/2,-src.height/2);
+  return c;
+}
 const SHADOW=makeShadow(), RIM=makeRim(), VIG=makeVignette(), BORDER=makeBorder();
+const BORDERV=makeBorderV();
 const CARPET=new Image(); CARPET.src=window.__CARPET__;
 const BT=2.6;
 
@@ -475,6 +477,15 @@ function drawBorderRow(xL,xR,toS,v,y,step){
     ctx.drawImage(BORDER, su*BORDER.width, vv, Math.max(1,sw*BORDER.width), 1, d0, y, d1-d0, step+1.0);
   }
 }
+function drawSideRow(xL,xR,toS,x0,x1,wz,y,step){
+  const a=Math.max(x0,Math.min(xL,xR)), b=Math.min(x1,Math.max(xL,xR));
+  if(b<=a) return;
+  const s0=toS(a), s1=toS(b);
+  const d0=Math.min(s0,s1), d1=Math.max(s0,s1);
+  if(d1-d0<0.4) return;
+  let u=((wz-CZ0)/BT)%1; if(u<0) u+=1;
+  ctx.drawImage(BORDERV, clamp(u*(BORDERV.width-1),0,BORDERV.width-1), 0, 1, BORDERV.height, d0, y, d1-d0, step+1.0);
+}
 function drawFloor(){
   if(!CARPET.complete||!CARPET.width) return;
   const step=quality>0.75?2:3;
@@ -493,6 +504,9 @@ function drawFloor(){
     let bd=null;
     for(let i=0;i<borders.length;i++){ const b=borders[i]; if(wz>=b.z0&&wz<=b.z1){ bd=b; break; } }
     if(bd){ drawBorderRow(xL,xR,toS,(wz-bd.z0)/(bd.z1-bd.z0),y,step); continue; }
+    const wA=Math.min(xL,xR), wB=Math.max(xL,xR);
+    if(wB>CX0 && wA<CX0+0.62){ drawSideRow(xL,xR,toS,CX0,CX0+0.62,wz,y,step); }
+    if(wB>CX0+CW-0.62 && wA<CX0+CW){ drawSideRow(xL,xR,toS,CX0+CW-0.62,CX0+CW,wz,y,step); }
     const uA=(xL-CX0)/CW, uB=(xR-CX0)/CW;
     const uMin=Math.min(uA,uB), uMax=Math.max(uA,uB);
     if(uMax<=0||uMin>=1) continue;
@@ -718,8 +732,9 @@ app.addEventListener('pointerup',()=>{ if(pts.size<2) pinchD=0; });
 function selectItem(it){
   openCard(it);
   const mob=W<820;
-  camTo({tx:it._x-(mob?0:1.55),tz:it._z-(mob?0.25:0.15),yaw:Math.PI,
-         pitch:mob?0.80:0.72,dist:mob?5.4:7.6,roll:0},950,easeOutCubic);
+  const oc=overviewCam(it._ci||0);
+  camTo({tx:it._x-(mob?0:2.1),tz:it._z+(oc.tz-(bands[it._ci||0].z))-0.5,yaw:Math.PI,
+         pitch:oc.pitch,dist:oc.dist*0.88,roll:oc.roll},950,easeOutCubic);
 }
 function hideHint(){ if(hintEl) hintEl.classList.add('gone'); }
 setTimeout(hideHint,8000);
@@ -756,7 +771,7 @@ function drawPlate(it,sx,sy,ex,ez,scale,alpha){
   ctx.save();
   ctx.globalAlpha=alpha;
   ctx.translate(sx,sy);
-  ctx.transform(ex.x/rr,ex.y/rr,ez.x/rr,ez.y/rr,0,0);
+  ctx.transform(ex.x,ex.y,ez.x,ez.y,0,0);
   ctx.save(); ctx.translate(0,0.10); ctx.globalAlpha=alpha*0.85;
   ctx.drawImage(SHADOW,-1.30,-1.30,2.60,2.60); ctx.restore();
   ctx.scale(scale,scale);
@@ -864,13 +879,7 @@ function frame(now){
     const fog=clamp(1-(v.cz-cam.dist*1.25)/(cam.dist*1.7),0.10,1);
     const alpha=clamp(it._appear,0,1)*dim*fog;
     drawPlate(it,v.c.x,v.c.y,v.dx,v.dz,sc,alpha);
-    if(it===sel){
-      ctx.save(); ctx.globalAlpha=0.85;
-      ctx.strokeStyle='#E6E400'; ctx.lineWidth=Math.max(1.1,v.rad*0.03);
-      ctx.beginPath();
-      ctx.ellipse(v.c.x,v.c.y,v.rad*sc*1.02,Math.abs(v.dz.y)*sc*1.02,Math.atan2(v.dx.y,v.dx.x),0,TAU);
-      ctx.stroke(); ctx.restore();
-    }
+
   }
   const placed=[];
   for(let i=visible.length-1;i>=0;i--){
@@ -943,6 +952,17 @@ async function boot(){
   }
   if(q.get('item')){ const it=items[+q.get('item')]; if(it){ setTimeout(()=>selectItem(it),fast?80:4400); } }
   initTilt();
+  if(q.get('dbg')){ setInterval(()=>{ const it=items[+q.get('dbg')]||items[0];
+    document.title=JSON.stringify({cam,tx:+it._x.toFixed(2),tz:+it._z.toFixed(2),r:+it._r.toFixed(2),
+      eye:eye.map(v=>+v.toFixed(2)),sel:!!sel,ncam:window.__nc,tw:tween?{to:+tween.to.tz.toFixed(2),dur:tween.dur,age:Math.round(performance.now()-tween.t0)}:null}); },150); }
+  if(q.get('sel')){
+    const it=(q.get('sel')==='hero')?bands[startCat].hero:items[+q.get('sel')]; if(it){
+      openCard(it); const m=W<820; const oc=overviewCam(it._ci||0);
+      cam.tx=it._x-(m?0:2.1); cam.tz=it._z+(oc.tz-bands[it._ci||0].z)-0.5; cam.yaw=Math.PI;
+      cam.pitch=oc.pitch; cam.dist=oc.dist*0.88; cam.roll=oc.roll; tween=null;
+      const pn=cardEl.querySelector('#pnum'); if(pn){ pn.textContent=it.price; pn.dataset.v=it.price; }
+    }
+  }
   if(q.get('still')){
     const n=+q.get('still')||8;
     const t=performance.now();
